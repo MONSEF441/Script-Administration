@@ -85,9 +85,6 @@ Sauvegarde quotidienne à 02:00 (à adapter selon la politique de rétention du 
 * Archives et journaux sensibles protégés (`chmod 600`, propriétaire `root:root`).
 
 ---
-
 ## Notes
-
-* `sauvegarde_etudiants.sh` conserve automatiquement les **7 archives les plus récentes** (`etudiants_*.tar.gz`) dans `/var/backups/etudiants/`.
-* Si l'accès réseau Git est indisponible depuis WSL, mettez à jour `README.md` via l'interface GitHub puis resynchronisez votre copie locale avec `git fetch origin && git reset --hard origin/main`.
-
+- `sauvegarde_etudiants.sh` conserve automatiquement les *7 archives les plus récentes* (`etudiants_*.tar.gz`) dans `/var/backups/etudiants/`.
+- Les archives préalables à la suppression (`home_<login>_*.tar.gz`) sont également stockées dans `/var/backups/etudiants/` avec les droits `600` (`root:root`).
