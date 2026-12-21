@@ -28,8 +28,11 @@ Délimiteur `;`, en-tête optionnel, lignes vides et fins de ligne CRLF (`\r\n`)
 
 ```csv
 login;nom;prenom;groupe
-salaoui;Alaoui;S;gi1
-ybenali;Benali;Y;gi1
+salaoui;Alaoui;Sara;gi1
+ybenali;Benali;Youssef;gi1
+achraibi;Chraibi;Amine;gi2
+sidrissi;Idrissi;Salma;gi2
+otazi;Tazi;Omar;gi1
 
 ```
 
