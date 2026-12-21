@@ -7,7 +7,7 @@
 - `creer_comptes.sh` : script commenté de création idempotente des groupes, comptes utilisateurs, répertoires SGID (`2770`), mots de passe et `chage -d 0` (avec support du mode simulation `-n`).
 - `sauvegarde_homes.sh` : script commenté de sauvegarde compressée (`tar.gz`) avec journalisation et rotation.
 - `etudiants.csv` : jeu de données de test.
-- `rapport_mini_projet_linux.docx` : rapport (≤ 4 pages) avec captures, planification `cron`, sortie `shellcheck` et difficultés rencontrées.
+- `rapport_mini_projet_linux.pdf` : rapport (≤ 4 pages) avec captures, planification `cron`, sortie `shellcheck` et difficultés rencontrées.
 
 ## Utilisation rapide
 ```bash
