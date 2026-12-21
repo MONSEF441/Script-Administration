@@ -1,6 +1,3 @@
-cd ~/projet_linux   # or: cd ~/final_check
-
-cat <<'EOF' > supprimer_comptes.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -9,7 +6,7 @@ LOG_FILE="/var/log/supprimer_comptes.log"
 ARCHIVE_DIR="/var/backups/etudiants"
 
 usage() {
-  cat <<'USAGE'
+  cat <<'EOF'
 Usage: supprimer_comptes.sh [-n] [-h] <fichier_etudiants.csv>
 
 Supprime les comptes etudiants listes dans un CSV (separateur ';')
@@ -18,7 +15,7 @@ apres archivage de leur repertoire personnel.
 Options:
   -n    Mode simulation (dry-run) : affiche les actions sans modifier le systeme.
   -h    Affiche cette aide detaillee et quitte.
-USAGE
+EOF
 }
 
 log_msg() {
@@ -73,6 +70,7 @@ while IFS=';' read -r login _nom _prenom _groupe || [[ -n "${login:-}" ]]; do
   login="${login#"${login%%[![:space:]]*}"}"
   login="${login%"${login##*[![:space:]]}"}"
 
+  # Ignorer l'en-tete et les lignes vides
   if [[ "$line_num" -eq 1 && "$login" == "login" ]]; then
     continue
   fi
@@ -104,6 +102,7 @@ while IFS=';' read -r login _nom _prenom _groupe || [[ -n "${login:-}" ]]; do
     chmod 600 "$archive_path"
   fi
 
+  # Arreter d'abord les processus actifs de l'utilisateur si necessaire
   pkill -u "$login" 2>/dev/null || true
 
   if userdel -r "$login" 2>/dev/null; then
@@ -116,10 +115,3 @@ while IFS=';' read -r login _nom _prenom _groupe || [[ -n "${login:-}" ]]; do
 done < "$CSV_FILE"
 
 echo "Bilan : supprimes=$supprimes, ignores=$ignores, erreurs=$erreurs"
-EOF
-
-chmod +x supprimer_comptes.sh
-bash -n supprimer_comptes.sh
-shellcheck supprimer_comptes.sh
-./supprimer_comptes.sh -h
-sudo ./supprimer_comptes.sh -n etudiants.csv
