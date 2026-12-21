@@ -1,4 +1,4 @@
-# Mini-projet Linux — Chapitre 12 (12.3 Livrables et évaluation)
+# Mini-projet Linux — Script Administration
 
 **Étudiant :** Bougaidan Monssef (monôme)  
 **Date :** 21 décembre 2026  
