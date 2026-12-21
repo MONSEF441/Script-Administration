@@ -29,9 +29,11 @@ fi
 if tar -czf "$ARCHIVE" "${TARGETS[@]}" 2>>"$LOG_FILE"; then
   chmod 600 "$ARCHIVE"
 
-  # Garder uniquement les 7 archives les plus recentes
+  # Garder uniquement les 7 archives les plus recentes (sans SC2012)
   mapfile -t old_archives < <(
-    ls -1t "$BACKUP_DIR"/etudiants_*.tar.gz 2>/dev/null | tail -n +8 || true
+    find "$BACKUP_DIR" -maxdepth 1 -type f -name 'etudiants_*.tar.gz' -printf '%T@ %p\n' \
+      | sort -nr \
+      | awk 'NR > 7 { sub(/^[^ ]+ /, ""); print }'
   )
   if [ "${#old_archives[@]}" -gt 0 ]; then
     rm -f -- "${old_archives[@]}"
