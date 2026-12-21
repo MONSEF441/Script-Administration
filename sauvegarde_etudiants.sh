@@ -28,7 +28,15 @@ fi
 
 if tar -czf "$ARCHIVE" "${TARGETS[@]}" 2>>"$LOG_FILE"; then
   chmod 600 "$ARCHIVE"
-  find "$BACKUP_DIR" -type f -name 'etudiants_*.tar.gz' -mtime +14 -delete
+
+  # Garder uniquement les 7 archives les plus recentes
+  mapfile -t old_archives < <(
+    ls -1t "$BACKUP_DIR"/etudiants_*.tar.gz 2>/dev/null | tail -n +8 || true
+  )
+  if [ "${#old_archives[@]}" -gt 0 ]; then
+    rm -f -- "${old_archives[@]}"
+  fi
+
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] OK sauvegarde : $ARCHIVE" | tee -a "$LOG_FILE"
 else
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERR echec sauvegarde : $ARCHIVE" | tee -a "$LOG_FILE" >&2
