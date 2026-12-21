@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -u
+set -euo pipefail
 
 DRY_RUN=0
 LOG_FILE="/var/log/creer_comptes.log"
@@ -46,9 +46,10 @@ generate_password() {
 }
 
 if [ "$DRY_RUN" -eq 0 ]; then
-  touch "$CRED_FILE"
-  chown root:root "$CRED_FILE"
-  chmod 600 "$CRED_FILE"
+  mkdir -p "$(dirname "$LOG_FILE")" "$(dirname "$CRED_FILE")"
+  touch "$LOG_FILE" "$CRED_FILE"
+  chown root:root "$LOG_FILE" "$CRED_FILE"
+  chmod 600 "$LOG_FILE" "$CRED_FILE"
 fi
 
 while IFS=';' read -r login nom prenom groupe || [ -n "$login" ]; do
