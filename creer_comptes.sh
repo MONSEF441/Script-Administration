@@ -1,114 +1,140 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DRY_RUN=0
 LOG_FILE="/var/log/creer_comptes.log"
-CRED_FILE="/root/comptes_etudiants.txt"
+DRY_RUN=0
 
 usage() {
-  echo "Usage: $0 [-n] <fichier_etudiants.csv>" >&2
+  cat <<'EOF'
+Usage: creer_comptes.sh [-n] [-h] <fichier_etudiants.csv>
+
+Cree de maniere idempotente les groupes, repertoires SGID (2770) et comptes
+etudiants listes dans un CSV (separateur ';').
+
+Options:
+  -n    Mode simulation (dry-run) : affiche les actions sans modifier le systeme.
+  -h    Affiche cette aide detaillee et quitte.
+EOF
 }
 
-while getopts "n" opt; do
+log_msg() {
+  local line
+  line="[$(date '+%Y-%m-%d %H:%M:%S')] $*"
+  if [[ "$DRY_RUN" -eq 0 && -w "$(dirname "$LOG_FILE")" ]]; then
+    printf '%s\n' "$line" | tee -a "$LOG_FILE"
+  else
+    printf '%s\n' "$line"
+  fi
+}
+
+generate_password() {
+  local chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+  local pass="" i idx
+  for ((i = 0; i < 14; i++)); do
+    idx=$((RANDOM % ${#chars}))
+    pass+="${chars:idx:1}"
+  done
+  printf '%s\n' "$pass"
+}
+
+while getopts ":nh" opt; do
   case "$opt" in
     n) DRY_RUN=1 ;;
-    *) usage; exit 2 ;;
+    h)
+      usage
+      exit 0
+      ;;
+    \?)
+      echo "Option invalide : -$OPTARG" >&2
+      usage >&2
+      exit 1
+      ;;
   esac
 done
 shift $((OPTIND - 1))
 
-if [ "$(id -u)" -ne 0 ]; then
-  echo "Erreur : droits root requis." >&2
+if [[ "$#" -ne 1 ]]; then
+  usage >&2
   exit 1
 fi
 
-CSV_FILE="${1:-}"
-if [ -z "$CSV_FILE" ] || [ ! -f "$CSV_FILE" ]; then
-  usage
-  exit 2
+csv_file="$1"
+if [[ ! -f "$csv_file" || ! -r "$csv_file" ]]; then
+  echo "Erreur : fichier CSV introuvable ou illisible : $csv_file" >&2
+  exit 1
+fi
+
+if [[ "$DRY_RUN" -eq 0 && "${EUID}" -ne 0 ]]; then
+  echo "Erreur : ce script necessite les droits root (sudo)." >&2
+  exit 1
+fi
+
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  mkdir -p "$(dirname "$LOG_FILE")"
+  touch "$LOG_FILE"
+  chown root:root "$LOG_FILE"
+  chmod 600 "$LOG_FILE"
 fi
 
 crees=0
 ignores=0
 erreurs=0
 
-log_msg() {
-  local line
-  line="[$(date '+%Y-%m-%d %H:%M:%S')] $1"
-  echo "$line"
-  if [ "$DRY_RUN" -eq 0 ]; then
-    echo "$line" >> "$LOG_FILE"
-  fi
-}
-
-generate_password() {
-  tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 14
-}
-
-if [ "$DRY_RUN" -eq 0 ]; then
-  mkdir -p "$(dirname "$LOG_FILE")" "$(dirname "$CRED_FILE")"
-  touch "$LOG_FILE" "$CRED_FILE"
-  chown root:root "$LOG_FILE" "$CRED_FILE"
-  chmod 600 "$LOG_FILE" "$CRED_FILE"
-fi
-
-while IFS=';' read -r login nom prenom groupe || [ -n "$login" ]; do
+while IFS=';' read -r login nom prenom groupe || [[ -n "${login:-}" ]]; do
+  # Nettoyer les retours chariot CRLF et espaces superflus
   login="${login//$'\r'/}"
   nom="${nom//$'\r'/}"
   prenom="${prenom//$'\r'/}"
   groupe="${groupe//$'\r'/}"
 
-  [ -z "$login" ] && continue
-  [ "$login" = "login" ] && continue
+  login="${login#"${login%%[![:space:]]*}"}"
+  login="${login%"${login##*[![:space:]]}"}"
+  groupe="${groupe#"${groupe%%[![:space:]]*}"}"
+  groupe="${groupe%"${groupe##*[![:space:]]}"}"
+
+  # Ignorer lignes vides, commentaires ou en-tete
+  if [[ -z "$login" || "$login" == \#* || "$login" == "login" ]]; then
+    continue
+  fi
+
+  if [[ -z "$groupe" ]]; then
+    log_msg "ERREUR groupe manquant pour : $login"
+    erreurs=$((erreurs + 1))
+    continue
+  fi
 
   if id "$login" >/dev/null 2>&1; then
-    ignores=$((ignores + 1))
     log_msg "SKIP utilisateur existant : $login"
+    ignores=$((ignores + 1))
     continue
   fi
 
-  if [ -z "$groupe" ]; then
-    erreurs=$((erreurs + 1))
-    log_msg "ERR groupe manquant pour : $login"
-    continue
-  fi
+  groupe_dir="/srv/groupes/$groupe"
+  home_dir="/home/$login"
 
-  if [ "$DRY_RUN" -eq 1 ]; then
-    log_msg "DRY-RUN creation prevue : $login (groupe=$groupe, dossier=/srv/groupes/$groupe, home=/home/$login)"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    log_msg "DRY-RUN creation prevue : $login (groupe=$groupe, dossier=$groupe_dir, home=$home_dir)"
     continue
   fi
 
   if ! getent group "$groupe" >/dev/null 2>&1; then
-    if ! groupadd "$groupe"; then
-      erreurs=$((erreurs + 1))
-      log_msg "ERR creation groupe : $groupe ($login)"
-      continue
-    fi
+    groupadd "$groupe"
+    log_msg "OK creation groupe : $groupe"
   fi
 
-  mkdir -p "/srv/groupes/$groupe"
-  chown "root:$groupe" "/srv/groupes/$groupe"
-  chmod 2770 "/srv/groupes/$groupe"
+  mkdir -p "$groupe_dir"
+  chown "root:$groupe" "$groupe_dir"
+  chmod 2770 "$groupe_dir"
 
-  if ! useradd -m -s /bin/bash -c "$prenom $nom" -g "$groupe" "$login"; then
-    erreurs=$((erreurs + 1))
-    log_msg "ERR creation utilisateur : $login"
-    continue
-  fi
+  full_name="${prenom:+$prenom }${nom}"
+  useradd -m -s /bin/bash -c "$full_name" -g "$groupe" "$login"
 
   mdp="$(generate_password)"
-  if ! printf '%s:%s\n' "$login" "$mdp" | chpasswd; then
-    erreurs=$((erreurs + 1))
-    log_msg "ERR definition mot de passe : $login"
-    continue
-  fi
-
+  printf '%s:%s\n' "$login" "$mdp" | chpasswd
   chage -d 0 "$login"
-  chmod 700 "/home/$login"
-  printf '%s;%s\n' "$login" "$mdp" >> "$CRED_FILE"
 
-  crees=$((crees + 1))
   log_msg "OK creation utilisateur : $login (groupe=$groupe)"
-done < "$CSV_FILE"
+  crees=$((crees + 1))
+done < "$csv_file"
 
-echo "Bilan : crees=$crees, ignores=$ignores, erreurs=$erreurs"
+log_msg "Bilan : crees=$crees, ignores=$ignores, erreurs=$erreurs"
