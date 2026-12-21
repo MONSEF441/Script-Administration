@@ -5,7 +5,7 @@
 **Filière :** LST-IDAI, S5 — Système Linux (1/2 module)  
 **Date :** 21 décembre 2026
 
-Automatisation de l'administration des comptes étudiants (création idempotente, répertoires partagés SGID, journalisation, mode simulation), sauvegarde compressée avec rétention, et suppression sécurisée avec archivage préalable (bonus).
+Automatisation de l'administration des comptes étudiants (création idempotente, répertoires partagés SGID, journalisation, mode simulation), sauvegarde compressée avec rotation des 7 dernières archives, et suppression sécurisée avec archivage préalable (bonus).
 
 ---
 
@@ -15,7 +15,7 @@ Automatisation de l'administration des comptes étudiants (création idempotente
 | --- | --- |
 | `creer_comptes.sh` | Création idempotente des groupes, comptes utilisateurs, dossiers SGID (`2770`), mots de passe aléatoires, `chage -d 0`, journalisation et mode simulation (`-n`). |
 | `sauvegarde_homes.sh` | Sauvegarde compressée (`.tar.gz`) des répertoires personnels avec droits `600`, journalisation et rotation/rétention. |
-| `sauvegarde_etudiants.sh` | Sauvegarde dédiée des données étudiants dans `/var/backups/etudiants/` avec gestion d'erreurs et journalisation. |
+| `sauvegarde_etudiants.sh` | Sauvegarde dédiée des données étudiants dans `/var/backups/etudiants/` avec conservation des 7 dernières archives (`find` + `sort` + `awk`), gestion d'erreurs et journalisation. |
 | `supprimer_comptes.sh` | **Bonus :** archive `/home/<login>` (`600`) avant `userdel -r`, avec support `-n` (dry-run), `-h` (aide) et bilan (`supprimes`, `ignores`, `erreurs`). |
 | `etudiants.csv` | Jeu de données de test au format `;` (`login;nom;prenom;groupe`). |
 | `rapport_mini_projet_linux.pdf` | Rapport technique (≤ 4 pages) : architecture, captures, planification `cron`, sorties `shellcheck` et difficultés rencontrées. |
@@ -83,19 +83,8 @@ Sauvegarde quotidienne à 02:00 (à adapter selon la politique de rétention du 
 
 ---
 
-## Limites connues / notes
+## Notes
 
-* Les scripts de sauvegarde utilisent une rétention temporelle (`-mtime +14 -delete`), tandis que certains énoncés de référence mentionnent la conservation des 7 dernières archives.
-* Si vous poussez depuis WSL sans accès réseau Git, mettez à jour `README.md` via l'interface GitHub puis resynchronisez votre copie locale avec `git fetch origin && git reset --hard origin/main`.
-
-```
-
-### Comment l'appliquer
-1. Ouvrez [README.md](https://github.com/MONSEF441/Script-Administration/blob/main/README.md) sur GitHub (`Pencil` / **Edit**), remplacez le contenu par le bloc ci-dessus, puis **Commit changes**.
-2. En local (WSL), resynchronisez si besoin :
-   ```bash
-   cd ~/projet_linux
-   git fetch origin && git reset --hard origin/main
-
-```
+* `sauvegarde_etudiants.sh` conserve automatiquement les **7 archives les plus récentes** (`etudiants_*.tar.gz`) dans `/var/backups/etudiants/`.
+* Si l'accès réseau Git est indisponible depuis WSL, mettez à jour `README.md` via l'interface GitHub puis resynchronisez votre copie locale avec `git fetch origin && git reset --hard origin/main`.
 
