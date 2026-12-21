@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -u
+set -euo pipefail
 
 BACKUP_DIR="/var/backups/etudiants"
 LOG_FILE="/var/log/sauvegarde_etudiants.log"
@@ -11,7 +11,7 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-mkdir -p "$BACKUP_DIR"
+mkdir -p "$BACKUP_DIR" "$(dirname "$LOG_FILE")"
 chown root:root "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 
@@ -22,7 +22,7 @@ done
 [ -d "/srv/groupes" ] && TARGETS+=("/srv/groupes")
 
 if [ "${#TARGETS[@]}" -eq 0 ]; then
-  echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERR aucun repertoire a sauvegarder" | tee -a "$LOG_FILE"
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERR aucun repertoire a sauvegarder" | tee -a "$LOG_FILE" >&2
   exit 1
 fi
 
@@ -31,6 +31,6 @@ if tar -czf "$ARCHIVE" "${TARGETS[@]}" 2>>"$LOG_FILE"; then
   find "$BACKUP_DIR" -type f -name 'etudiants_*.tar.gz' -mtime +14 -delete
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] OK sauvegarde : $ARCHIVE" | tee -a "$LOG_FILE"
 else
-  echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERR echec sauvegarde : $ARCHIVE" | tee -a "$LOG_FILE"
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERR echec sauvegarde : $ARCHIVE" | tee -a "$LOG_FILE" >&2
   exit 1
 fi
